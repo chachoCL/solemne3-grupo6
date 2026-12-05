@@ -154,8 +154,9 @@ p("**8.1** Herramienta: GPT-6.1 (modelo «gpt-6.1-sol», vía API de chat compat
   "(3 párrafos: coherencia, utilidad y errores, **8.2**) están en el Anexo B. **8.3** Contraste de observaciones:")
 tbl([["Observación de la IA", "Decisión", "Evidencia de los datos", "Cambio realizado"],
      ["Grave: la partición aleatoria mezcla períodos; la validación temporal de la versión revisada (ROC-AUC 0,535) contradice el uso en campañas futuras.",
-      "Aceptada y corregida", "Celda 33: 3 cortes temporales, ROC-AUC 0,41–0,73; la tasa de «sí» cambia de 5 % a 31 %.",
-      "Validación temporal por cortes sucesivos; criterio temporal «Parcialmente»; advertencia en el dashboard; propuesta exige reentrenar y piloto."],
+      "Aceptada; se corrigió la evaluación y se limitó la conclusión",
+      "El 0,535 venía de un único corte temporal de la versión previa, reemplazado por cortes sucesivos (celda 33): ROC-AUC 0,41–0,73; la tasa de «sí» cambia de 5 % a 31 %.",
+      "Validación por cortes sucesivos; criterio temporal «Parcialmente»; advertencia en el dashboard. La deriva no se corrige con estos datos: se exige reentrenar con datos recientes y piloto (7.2)."],
      ["Faltan intervalos de incertidumbre en métricas y diferencias entre modelos.", "Aceptada", "Celda 35: bootstrap de 1.000 remuestreos.",
       "Se reportan IC95 (recall 0,588–0,646; ΔPR-AUC 0,092–0,121)."],
      ["`campaign` incluye el contacto actual; podría no estar disponible al predecir.", "Rechazada con evidencia",
