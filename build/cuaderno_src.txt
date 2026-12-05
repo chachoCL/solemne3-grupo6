@@ -1,0 +1,346 @@
+#%% md
+# Solemne III – Introducción a la Ciencia de Datos (Grupo 6)
+**Conjunto:** Bank Marketing (UCI, `bank-additional-full.csv`) · **Técnica:** clasificación · **Semilla:** 6 (número de grupo)
+
+**Pregunta analítica:** ¿Se puede predecir, *antes de llamar*, si un cliente contratará un depósito a plazo, para que el jefe de campaña de telemarketing priorice la lista de llamadas?
+
+**Criterio de éxito (fijado antes de experimentar):** en el conjunto de prueba reservado, *recall* de la clase "sí" ≥ 0,60 **y** precisión de la clase "sí" ≥ 0,30. No detectar a un cliente que sí contrataría es más costoso que hacer una llamada de más, pero la precisión debe ser al menos ~2,7 veces la tasa base (11 %) para que priorizar tenga sentido frente a llamar a todos.
+#%% code
+import json, sys, warnings
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split, StratifiedKFold, GridSearchCV, cross_val_predict, cross_validate
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.dummy import DummyClassifier
+from sklearn.decomposition import PCA
+from sklearn.inspection import permutation_importance
+from sklearn.metrics import (confusion_matrix, classification_report, precision_score, recall_score,
+                             f1_score, roc_auc_score, average_precision_score, precision_recall_curve)
+import joblib
+
+ROOT = Path.cwd().parent if Path.cwd().name == "notebooks" else Path.cwd()
+sys.path.insert(0, str(ROOT))
+from bank_features import (SEED, CAT_COLS, NUM_COLS, BASE_COLS, NEW_NUM, NEW_CAT,
+                           add_features, make_preprocessor, make_pipeline)
+warnings.filterwarnings("ignore")
+pd.set_option("display.width", 160, "display.max_columns", 30)
+FIG = ROOT / "figs"; FIG.mkdir(exist_ok=True)
+(ROOT / "models").mkdir(exist_ok=True)
+print("Semilla del grupo:", SEED)
+#%% md
+## 2. Comprensión de los datos
+### 2.2 Ficha del conjunto
+#%% code
+full = pd.read_csv(ROOT / "data" / "bank-additional-full.csv", sep=";")
+full["orden"] = np.arange(len(full))  # el archivo viene ordenado por fecha (may-2008 a nov-2010)
+ficha = pd.Series({
+    "Nombre": "Bank Marketing (bank-additional-full.csv)",
+    "URL / DOI": "https://archive.ics.uci.edu/dataset/222/bank+marketing · DOI 10.24432/C5K306",
+    "Autores": "S. Moro (ISCTE-IUL), P. Cortez (U. Minho), P. Rita (ISCTE-IUL)",
+    "Año": "2012 (donación UCI); artículo Moro et al., 2014",
+    "Registros": len(full),
+    "Variables de entrada": full.shape[1] - 2,
+    "Unidad de análisis": "un contacto telefónico (último contacto de la campaña) con un cliente",
+    "Variable objetivo": "y: ¿contrató depósito a plazo? (yes/no)",
+})
+ficha
+#%% md
+### 2.3 Tabla de variables y 2.4 calidad de los datos
+En este conjunto los faltantes vienen codificados como `"unknown"` (documentación UCI, punto 8). Se cuentan como faltantes.
+#%% code
+desc = {
+    "age": "Edad (años)", "job": "Ocupación", "marital": "Estado civil", "education": "Nivel educacional",
+    "default": "¿Tiene crédito en mora?", "housing": "¿Tiene crédito hipotecario?", "loan": "¿Tiene crédito de consumo?",
+    "contact": "Tipo de contacto (celular/fijo)", "month": "Mes del último contacto", "day_of_week": "Día del último contacto",
+    "duration": "Duración de la llamada (s) – solo se conoce después", "campaign": "N.º de contactos en esta campaña",
+    "pdays": "Días desde el contacto anterior (999 = nunca)", "previous": "N.º de contactos en campañas previas",
+    "poutcome": "Resultado de la campaña anterior", "emp.var.rate": "Tasa de variación del empleo (trimestral)",
+    "cons.price.idx": "Índice de precios al consumidor (mensual)", "cons.conf.idx": "Índice de confianza del consumidor (mensual)",
+    "euribor3m": "Tasa Euribor a 3 meses (diaria, %)", "nr.employed": "N.º de empleados (miles, trimestral)",
+    "y": "Objetivo: contrató depósito a plazo",
+}
+cols = [c for c in full.columns if c != "orden"]
+tabla_vars = pd.DataFrame({
+    "tipo": ["numérica" if pd.api.types.is_numeric_dtype(full[c]) else "categórica" for c in cols],
+    "descripción": [desc[c] for c in cols],
+    "% faltantes (unknown)": [round((full[c] == "unknown").mean() * 100, 2) for c in cols],
+}, index=cols)
+tabla_vars
+#%% code
+dups = full.drop(columns="orden").duplicated().sum()
+print("Registros duplicados exactos:", dups)
+num_all = ["age", "duration", "campaign", "pdays", "previous", "emp.var.rate", "cons.price.idx",
+           "cons.conf.idx", "euribor3m", "nr.employed"]
+rows = []
+for c in num_all:
+    s = full[c] if c != "pdays" else full.loc[full.pdays != 999, c]
+    q1, q3 = s.quantile([.25, .75]); iqr = q3 - q1
+    n_out = ((s < q1 - 1.5 * iqr) | (s > q3 + 1.5 * iqr)).sum()
+    rows.append([c, s.min(), s.max(), round(q1, 2), round(q3, 2), n_out, round(n_out / len(full) * 100, 2)])
+atipicos = pd.DataFrame(rows, columns=["variable", "mín", "máx", "Q1", "Q3", "n atípicos (IQR 1,5)", "% del total"])
+print("pdays = 999 (nunca contactado):", (full.pdays == 999).sum(), "registros; el IQR de pdays se calcula sin ellos")
+atipicos
+#%% code
+dist_y = pd.DataFrame({"conteo": full.y.value_counts(), "%": (full.y.value_counts(normalize=True) * 100).round(2)})
+dist_y
+#%% md
+### Gráficos exploratorios (requisito 2.4)
+#%% code
+fig, ax = plt.subplots(1, 3, figsize=(16, 4.2))
+full.y.value_counts().plot.bar(ax=ax[0], color=["#9aa5b1", "#1f77b4"])
+ax[0].set_title("G1. Distribución de la variable objetivo"); ax[0].set_ylabel("N.º de clientes"); ax[0].set_xlabel("¿Contrató?")
+tasa_pout = full.groupby("poutcome").y.apply(lambda s: (s == "yes").mean() * 100).sort_values()
+tasa_pout.plot.barh(ax=ax[1], color="#1f77b4")
+ax[1].set_title("G2. Tasa de contratación según campaña anterior"); ax[1].set_xlabel("% que contrató")
+for lab, g in full.groupby("y"):
+    ax[2].hist(g.euribor3m, bins=30, alpha=.6, density=True, label=f"y={lab}")
+ax[2].set_title("G3. Euribor 3m según resultado"); ax[2].set_xlabel("Euribor 3 meses (%)"); ax[2].set_ylabel("Densidad"); ax[2].legend()
+plt.tight_layout(); plt.savefig(FIG / "g_exploratorios.png", dpi=130); plt.show()
+print(tasa_pout.round(1))
+#%% md
+**Interpretación.** G1: la clase "sí" es minoritaria (11,3 %), por eso la exactitud no sirve como métrica y se usan recall/precisión de la clase positiva. G2: los clientes con éxito en la campaña anterior contratan cerca de 65 %, contra ~9 % de quienes nunca fueron contactados; el historial es una señal fuerte. G3: las contrataciones se concentran cuando el Euribor está bajo (<1,5 %), es decir, el contexto económico de cada período pesa mucho y limita extrapolar a otros años.
+#%% md
+### 2.7 Muestra de trabajo (80 %, estratificada por `y`, semilla 6)
+#%% code
+muestra, _ = train_test_split(full, train_size=0.80, stratify=full["y"], random_state=SEED)
+muestra = muestra.sort_values("orden")
+comp = pd.DataFrame({
+    "completo (n)": full.y.value_counts(), "completo (%)": (full.y.value_counts(normalize=True) * 100).round(2),
+    "muestra (n)": muestra.y.value_counts(), "muestra (%)": (muestra.y.value_counts(normalize=True) * 100).round(2),
+})
+print("Registros en la muestra:", len(muestra))
+muestra.to_csv(ROOT / "data" / "muestra_grupo6.csv", index=False)
+comp
+#%% md
+## 3. Preparación de los datos
+### 3.2 Transformaciones (se registran registros × variables antes y después)
+#%% code
+log = []
+def reg(paso, motivo, antes, despues):
+    log.append({"transformación": paso, "motivo": motivo, "antes (reg × var)": f"{antes[0]} × {antes[1]}",
+                "después (reg × var)": f"{despues[0]} × {despues[1]}"})
+df = muestra.copy(); a = (len(df), df.shape[1] - 2)
+df = df[~df.drop(columns="orden").duplicated()]
+reg("Eliminar duplicados exactos", "Son el mismo registro repetido; inflarían el peso de esos casos", a, (len(df), df.shape[1] - 2))
+a = (len(df), df.shape[1] - 2)
+df = df.drop(columns="duration")
+reg("Eliminar 'duration'", "Solo se conoce después de la llamada (fuga, ver UCI punto 7)", a, (len(df), df.shape[1] - 2))
+a = (len(df), df.shape[1] - 2)
+df["y"] = (df["y"] == "yes").astype(int)
+reg("Codificar y: yes=1, no=0", "Formato requerido por scikit-learn", a, (len(df), df.shape[1] - 2))
+reg("'unknown' como categoría propia", "Es informativo (p. ej. default=unknown) y la doc. UCI lo permite; no se imputa", a, a)
+reg("One-hot de 10 categóricas + escalado estándar de 9 numéricas", "Dentro del pipeline, ajustado solo con entrenamiento", a, (len(df), "62 columnas (70 con variables nuevas)"))
+reg("Se mantienen atípicos", "Son valores reales (p. ej. 40 llamadas); los árboles son robustos a ellos", a, a)
+pd.DataFrame(log)
+#%% md
+### Partición entrenamiento/prueba (70/30 estratificada, semilla 6)
+#%% code
+X = df[BASE_COLS + ["orden"]]; y = df["y"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.30, stratify=y, random_state=SEED)
+orden_train, orden_test = X_train.pop("orden"), X_test.pop("orden")
+print("Entrenamiento:", X_train.shape, "tasa sí = %.3f" % y_train.mean())
+print("Prueba:       ", X_test.shape, "tasa sí = %.3f" % y_test.mean())
+#%% md
+### 3.3 Reducción de dimensionalidad (PCA, ajustado solo con entrenamiento)
+#%% code
+Z = make_preprocessor(use_new_features=False).fit_transform(X_train)
+Z = Z.toarray() if hasattr(Z, "toarray") else Z
+pca = PCA(random_state=SEED).fit(Z)
+acum = np.cumsum(pca.explained_variance_ratio_)
+k80 = int(np.argmax(acum >= 0.80) + 1)
+print(f"Columnas tras codificar: {Z.shape[1]} | componentes para >= 80 % de varianza: {k80} (acumulada {acum[k80-1]:.3f})")
+plt.figure(figsize=(6, 3.2)); plt.plot(range(1, len(acum) + 1), acum, marker=".")
+plt.axhline(.8, ls="--", c="gray"); plt.axvline(k80, ls=":", c="red")
+plt.xlabel("N.º de componentes"); plt.ylabel("Varianza explicada acumulada"); plt.title("PCA sobre entrenamiento")
+plt.tight_layout(); plt.savefig(FIG / "pca.png", dpi=130); plt.show()
+#%% md
+### 3.4 Ingeniería de características con IA
+Variables propuestas con ayuda de IA (Claude, vía Hermes Agent) y revisadas por el grupo: `contactado_antes` (pdays ≠ 999), `contactos_totales` (campaign + previous), `sin_creditos` (sin hipotecario ni consumo) y `grupo_edad` (tramos ≤25, 26-35, 36-50, 51-60, >60). Se compara el mismo bosque aleatorio con y sin ellas mediante validación cruzada de 5 particiones **sobre entrenamiento**.
+#%% code
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
+rf_fijo = dict(n_estimators=300, max_depth=10, min_samples_leaf=10, class_weight="balanced_subsample", random_state=SEED, n_jobs=-1)
+res = {}
+for nombre, usar in [("sin variables nuevas", False), ("con variables nuevas", True)]:
+    r = cross_validate(make_pipeline(RandomForestClassifier(**rf_fijo), usar), X_train, y_train, cv=cv,
+                       scoring={"PR-AUC": "average_precision", "ROC-AUC": "roc_auc", "recall": "recall", "precision": "precision"})
+    res[nombre] = {k.replace("test_", ""): f"{v.mean():.4f} ± {v.std():.4f}" for k, v in r.items() if k.startswith("test_")}
+fe_tabla = pd.DataFrame(res).T
+fe_tabla
+#%% code
+m_fe = make_pipeline(RandomForestClassifier(**rf_fijo), True).fit(X_train, y_train)
+nombres = m_fe.named_steps["prep"].get_feature_names_out()
+imp = pd.Series(m_fe.named_steps["clf"].feature_importances_, index=nombres).sort_values(ascending=False)
+imp_nuevas = imp[[n for n in nombres if any(v in n for v in NEW_NUM + NEW_CAT)]]
+print("Ranking (de", len(imp), ") de las variables nuevas por importancia de impureza:")
+print(pd.DataFrame({"importancia": imp_nuevas.round(4), "posición": [list(imp.index).index(n) + 1 for n in imp_nuevas.index]}))
+#%% md
+## 4. Modelado
+### 4.4 Línea base y 4.5 modelo alternativo
+- Referencia: clasificador de clase mayoritaria.
+- **Línea base declarada:** árbol de decisión de profundidad 3 con `class_weight="balanced"`.
+- **Alternativo:** bosque aleatorio con búsqueda en grilla (validación cruzada de 5 particiones en entrenamiento, métrica PR-AUC).
+
+El umbral de decisión de cada modelo se elige con predicciones *fuera de pliegue* del entrenamiento (nunca con la prueba): el que maximiza F1 de la clase "sí" entre los umbrales con recall ≥ 0,60.
+#%% code
+def elegir_umbral(y_true, proba, recall_min=0.60):
+    p, r, t = precision_recall_curve(y_true, proba)
+    p, r = p[:-1], r[:-1]
+    f1 = 2 * p * r / (p + r + 1e-12)
+    ok = r >= recall_min
+    i = np.argmax(np.where(ok, f1, -1))
+    return float(t[i]), float(p[i]), float(r[i])
+
+dummy = DummyClassifier(strategy="most_frequent").fit(X_train, y_train)
+base = make_pipeline(DecisionTreeClassifier(max_depth=3, class_weight="balanced", random_state=SEED), True)
+oof_base = cross_val_predict(base, X_train, y_train, cv=cv, method="predict_proba")[:, 1]
+u_base = elegir_umbral(y_train, oof_base)
+base.fit(X_train, y_train)
+print("Línea base – umbral elegido en OOF: %.3f (precisión OOF %.3f, recall OOF %.3f)" % u_base)
+#%% code
+grid = {"clf__n_estimators": [300], "clf__max_depth": [6, 10, 16], "clf__min_samples_leaf": [5, 20],
+        "clf__max_features": ["sqrt", 0.3]}
+gs = GridSearchCV(make_pipeline(RandomForestClassifier(class_weight="balanced_subsample", random_state=SEED, n_jobs=-1), True),
+                  grid, scoring="average_precision", cv=cv, n_jobs=1, refit=True)
+gs.fit(X_train, y_train)
+tabla_grid = pd.DataFrame(gs.cv_results_)[["param_clf__max_depth", "param_clf__min_samples_leaf", "param_clf__max_features",
+                                           "mean_test_score", "std_test_score", "rank_test_score"]].sort_values("rank_test_score")
+print("Mejores hiperparámetros:", gs.best_params_, "| PR-AUC CV = %.4f" % gs.best_score_)
+tabla_grid
+#%% code
+alt = gs.best_estimator_
+oof_alt = cross_val_predict(alt, X_train, y_train, cv=cv, method="predict_proba")[:, 1]
+u_alt = elegir_umbral(y_train, oof_alt)
+print("Bosque aleatorio – umbral elegido en OOF: %.3f (precisión OOF %.3f, recall OOF %.3f)" % u_alt)
+#%% md
+## 5. Evaluación técnica (conjunto de prueba reservado, usado una sola vez)
+#%% code
+def metricas(nombre, proba, umbral):
+    pred = (proba >= umbral).astype(int)
+    return {"modelo": nombre, "umbral": round(umbral, 3), "recall (sí)": recall_score(y_test, pred),
+            "precisión (sí)": precision_score(y_test, pred, zero_division=0), "F1 (sí)": f1_score(y_test, pred),
+            "ROC-AUC": roc_auc_score(y_test, proba), "PR-AUC": average_precision_score(y_test, proba),
+            "% de clientes a llamar": pred.mean() * 100}
+p_dummy = dummy.predict_proba(X_test)[:, 1]
+p_base = base.predict_proba(X_test)[:, 1]
+p_alt = alt.predict_proba(X_test)[:, 1]
+comparacion = pd.DataFrame([metricas("Clase mayoritaria (referencia)", p_dummy, 0.5),
+                            metricas("Línea base: árbol prof. 3", p_base, u_base[0]),
+                            metricas("Alternativo: bosque aleatorio", p_alt, u_alt[0])]).set_index("modelo").round(3)
+comparacion
+#%% code
+fig, ax = plt.subplots(1, 2, figsize=(10, 3.8))
+for a_, (nom, p, u) in zip(ax, [("Línea base (árbol)", p_base, u_base[0]), ("Bosque aleatorio", p_alt, u_alt[0])]):
+    cm = confusion_matrix(y_test, (p >= u).astype(int))
+    a_.imshow(cm, cmap="Blues")
+    for i in range(2):
+        for j in range(2):
+            a_.text(j, i, cm[i, j], ha="center", va="center", color="black", fontsize=12)
+    a_.set_xticks([0, 1], ["Pred. no", "Pred. sí"]); a_.set_yticks([0, 1], ["Real no", "Real sí"])
+    a_.set_title(f"{nom} (umbral {u:.2f})")
+plt.tight_layout(); plt.savefig(FIG / "matrices_confusion.png", dpi=130); plt.show()
+for nom, p, u in [("LÍNEA BASE", p_base, u_base[0]), ("BOSQUE ALEATORIO", p_alt, u_alt[0])]:
+    print(nom); print(confusion_matrix(y_test, (p >= u).astype(int)))
+    print(classification_report(y_test, (p >= u).astype(int), target_names=["no", "sí"], digits=3))
+#%% md
+## 4.6 Revisión de fuga de información
+#%% code
+from collections import Counter
+clave = lambda d: d.astype(str).agg("|".join, axis=1)
+k_tr, k_te = set(clave(X_train)), clave(X_test)
+cruzados = k_te.isin(k_tr).sum()
+print("1) 'duration' eliminada; las demás variables se conocen antes de llamar (indicadores económicos del mes/trimestre en curso).")
+print("2) Escalado, codificación y variables nuevas están dentro del Pipeline: se ajustan solo en cada pliegue de entrenamiento.")
+print(f"3) Duplicados exactos eliminados antes de partir. Filas de prueba con perfil idéntico (mismas 19 variables) a alguna de entrenamiento: {cruzados} de {len(X_test)} ({cruzados/len(X_test):.1%}).")
+#%% md
+### Verificación adicional: validación temporal (no se usa para elegir el modelo)
+Agregada tras la revisión con IA (sección 8). El archivo viene ordenado por fecha y la partición aleatoria mezcla períodos. Aquí se entrena con todo lo anterior a un corte y se prueba con el bloque siguiente (cortes sucesivos), con los hiperparámetros y el umbral ya elegidos en entrenamiento.
+#%% code
+d_ord = df.sort_values("orden").reset_index(drop=True)
+params_rf = {k.replace("clf__", ""): v for k, v in gs.best_params_.items()}
+filas = []
+for ini, fin in [(0.50, 0.65), (0.65, 0.80), (0.80, 1.00)]:
+    a_, b2 = int(len(d_ord) * ini), int(len(d_ord) * fin)
+    Xa, ya = d_ord[BASE_COLS].iloc[:a_], d_ord.y.iloc[:a_]
+    Xb, yb = d_ord[BASE_COLS].iloc[a_:b2], d_ord.y.iloc[a_:b2]
+    m_tmp = make_pipeline(RandomForestClassifier(class_weight="balanced_subsample", random_state=SEED, n_jobs=-1, **params_rf), True).fit(Xa, ya)
+    pb = m_tmp.predict_proba(Xb)[:, 1]; pt = (pb >= u_alt[0]).astype(int)
+    filas.append({"entrena con": f"primer {ini:.0%}", "prueba con": f"{ini:.0%}–{fin:.0%}", "n prueba": len(yb),
+                  "tasa 'sí' entren.": ya.mean(), "tasa 'sí' prueba": yb.mean(), "ROC-AUC": roc_auc_score(yb, pb),
+                  "PR-AUC": average_precision_score(yb, pb), "recall (sí)": recall_score(yb, pt),
+                  "precisión (sí)": precision_score(yb, pt, zero_division=0)})
+temporal = pd.DataFrame(filas).round(3)
+temporal
+#%% md
+### Incertidumbre de las métricas de prueba (bootstrap, 1000 remuestreos)
+#%% code
+rng = np.random.default_rng(SEED)
+yt_, pa_, pb_ = y_test.values, p_alt, p_base
+bs = []
+for _ in range(1000):
+    idx = rng.integers(0, len(yt_), len(yt_))
+    t_, a1, b1 = yt_[idx], (pa_[idx] >= u_alt[0]).astype(int), (pb_[idx] >= u_base[0]).astype(int)
+    bs.append([recall_score(t_, a1), precision_score(t_, a1), average_precision_score(t_, pa_[idx]),
+               f1_score(t_, a1) - f1_score(t_, b1), average_precision_score(t_, pa_[idx]) - average_precision_score(t_, pb_[idx])])
+bs = np.array(bs)
+ic = pd.DataFrame(np.percentile(bs, [2.5, 97.5], axis=0).T, columns=["IC95 inf", "IC95 sup"],
+                  index=["recall (sí) bosque", "precisión (sí) bosque", "PR-AUC bosque", "Δ F1 bosque − árbol", "Δ PR-AUC bosque − árbol"]).round(3)
+ic
+#%% md
+### Sensibilidad: ¿y si `campaign` no estuviera disponible?
+`campaign` cuenta los intentos en la campaña actual incluyendo la llamada que se va a hacer. Se compara en CV (solo entrenamiento) el modelo sin `campaign` ni `contactos_totales`.
+#%% code
+from sklearn.compose import ColumnTransformer
+from sklearn.preprocessing import OneHotEncoder, StandardScaler, FunctionTransformer
+from sklearn.pipeline import Pipeline
+num_sc = [c for c in NUM_COLS + NEW_NUM if c not in ("campaign", "contactos_totales")]
+sin_camp = Pipeline([("fe", FunctionTransformer(add_features)),
+                     ("prep", ColumnTransformer([("num", StandardScaler(), num_sc), ("cat", OneHotEncoder(handle_unknown="ignore"), CAT_COLS + NEW_CAT)])),
+                     ("clf", RandomForestClassifier(class_weight="balanced_subsample", random_state=SEED, n_jobs=-1, **params_rf))])
+r_sc = cross_validate(sin_camp, X_train, y_train, cv=cv, scoring="average_precision")["test_score"]
+print("PR-AUC CV con campaign: %.4f | sin campaign ni contactos_totales: %.4f ± %.4f" % (gs.best_score_, r_sc.mean(), r_sc.std()))
+#%% md
+## 6. Evaluación del problema
+#%% code
+fila = comparacion.loc["Alternativo: bosque aleatorio"]
+crit = pd.DataFrame([
+    ["Recall clase 'sí' ≥ 0,60", round(fila["recall (sí)"], 3), "Sí" if fila["recall (sí)"] >= .60 else "No"],
+    ["Precisión clase 'sí' ≥ 0,30", round(fila["precisión (sí)"], 3), "Sí" if fila["precisión (sí)"] >= .30 else "No"],
+    ["Mismo criterio en validación temporal (verificación adicional)",
+     "recall %.2f–%.2f / precisión %.2f–%.2f" % (temporal["recall (sí)"].min(), temporal["recall (sí)"].max(), temporal["precisión (sí)"].min(), temporal["precisión (sí)"].max()),
+     "Sí" if ((temporal["recall (sí)"] >= .6) & (temporal["precisión (sí)"] >= .3)).all() else "Parcialmente"],
+], columns=["criterio (1.5)", "valor en prueba", "¿cumple?"])
+crit
+#%% code
+pi = permutation_importance(alt, X_test, y_test, scoring="average_precision", n_repeats=5, random_state=SEED, n_jobs=1)
+imp_perm = pd.Series(pi.importances_mean, index=X_test.columns).sort_values(ascending=False)
+plt.figure(figsize=(6, 4)); imp_perm.head(10)[::-1].plot.barh(color="#1f77b4")
+plt.xlabel("Caída de PR-AUC al permutar la variable"); plt.title("Importancia por permutación (bosque aleatorio)")
+plt.tight_layout(); plt.savefig(FIG / "importancia.png", dpi=130); plt.show()
+imp_perm.round(4).head(10)
+#%% md
+## 7. Hallazgo para la decisión: curva de ganancia por decil
+#%% code
+orden_p = np.argsort(-p_alt)
+yt = y_test.values[orden_p]
+deciles = np.array_split(yt, 10)
+gan = pd.DataFrame({"decil (10 % de clientes)": range(1, 11),
+                    "tasa de 'sí' en el decil (%)": [d.mean() * 100 for d in deciles],
+                    "% acumulado de 'sí' captados": np.cumsum([d.sum() for d in deciles]) / yt.sum() * 100}).round(1)
+gan["lift"] = (gan["tasa de 'sí' en el decil (%)"] / (y_test.mean() * 100)).round(2)
+gan
+#%% md
+## 9. Artefactos para el dashboard
+#%% code
+joblib.dump(alt, ROOT / "models" / "modelo_final.joblib")
+pd.DataFrame({"y_real": y_test.values, "proba": p_alt}).to_csv(ROOT / "models" / "predicciones_prueba.csv", index=False)
+info = {"semilla": SEED, "umbral": u_alt[0], "mejores_parametros": {k: (v if not isinstance(v, np.generic) else v.item()) for k, v in gs.best_params_.items()},
+        "metricas_prueba": comparacion.loc["Alternativo: bosque aleatorio"].drop("umbral").to_dict(),
+        "metricas_base": comparacion.loc["Línea base: árbol prof. 3"].drop("umbral").to_dict(),
+        "n_train": len(X_train), "n_test": len(X_test), "tasa_base": float(y_test.mean()),
+        "importancia": imp_perm.head(10).round(4).to_dict(), "ganancia": gan.to_dict(orient="list"),
+        "temporal": temporal.to_dict(orient="list"), "ic95": ic.to_dict(orient="index")}
+json.dump(info, open(ROOT / "models" / "metricas.json", "w"), ensure_ascii=False, indent=2)
+print(json.dumps(info["metricas_prueba"], indent=1, ensure_ascii=False))

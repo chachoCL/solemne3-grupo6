@@ -1,0 +1,6 @@
+age,job,marital,education,default,housing,loan,contact,month,day_of_week,campaign,pdays,previous,poutcome,emp.var.rate,cons.price.idx,cons.conf.idx,euribor3m,nr.employed
+62,retired,married,university.degree,no,no,no,cellular,oct,tue,1,6,1,success,-3.4,92.431,-26.9,0.739,5017.5
+35,admin.,married,university.degree,no,no,no,cellular,may,mon,1,999,0,nonexistent,1.1,93.994,-36.4,4.857,5191
+41,blue-collar,married,basic.9y,unknown,yes,no,telephone,jun,thu,4,999,0,nonexistent,1.4,94.465,-41.8,4.961,5228.1
+29,student,single,high.school,no,yes,no,cellular,feb,fri,2,999,0,nonexistent,1.1,93.994,-36.4,4.857,5191
+abc,technician,married,professional.course,no,no,no,cellular,may,wed,1,999,0,nonexistent,1.1,93.994,-36.4,4.857,5191

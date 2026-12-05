@@ -1,0 +1,45 @@
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+celda  1 [mark] # Solemne III – Introducción a la Ciencia de Datos (Grupo 6)
+celda  2 [code] import json, sys, warnings
+celda  3 [mark] ## 2. Comprensión de los datos
+celda  4 [code] full = pd.read_csv(ROOT / "data" / "bank-additional-full.csv", sep=";"
+celda  5 [mark] ### 2.3 Tabla de variables y 2.4 calidad de los datos
+celda  6 [code] desc = {
+celda  7 [code] dups = full.drop(columns="orden").duplicated().sum()
+celda  8 [code] dist_y = pd.DataFrame({"conteo": full.y.value_counts(), "%": (full.y.v
+celda  9 [mark] ### Gráficos exploratorios (requisito 2.4)
+celda 10 [code] fig, ax = plt.subplots(1, 3, figsize=(16, 4.2))
+celda 11 [mark] **Interpretación.** G1: la clase "sí" es minoritaria (11,3 %), por eso
+celda 12 [mark] ### 2.7 Muestra de trabajo (80 %, estratificada por `y`, semilla 6)
+celda 13 [code] muestra, _ = train_test_split(full, train_size=0.80, stratify=full["y"
+celda 14 [mark] ## 3. Preparación de los datos
+celda 15 [code] log = []
+celda 16 [mark] ### Partición entrenamiento/prueba (70/30 estratificada, semilla 6)
+celda 17 [code] X = df[BASE_COLS + ["orden"]]; y = df["y"]
+celda 18 [mark] ### 3.3 Reducción de dimensionalidad (PCA, ajustado solo con entrenami
+celda 19 [code] Z = make_preprocessor(use_new_features=False).fit_transform(X_train)
+celda 20 [mark] ### 3.4 Ingeniería de características con IA
+celda 21 [code] cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
+celda 22 [code] m_fe = make_pipeline(RandomForestClassifier(**rf_fijo), True).fit(X_tr
+celda 23 [mark] ## 4. Modelado
+celda 24 [code] def elegir_umbral(y_true, proba, recall_min=0.60):
+celda 25 [code] grid = {"clf__n_estimators": [300], "clf__max_depth": [6, 10, 16], "cl
+celda 26 [code] alt = gs.best_estimator_
+celda 27 [mark] ## 5. Evaluación técnica (conjunto de prueba reservado, usado una sola
+celda 28 [code] def metricas(nombre, proba, umbral):
+celda 29 [code] fig, ax = plt.subplots(1, 2, figsize=(10, 3.8))
+celda 30 [mark] ## 4.6 Revisión de fuga de información
+celda 31 [code] from collections import Counter
+celda 32 [mark] ### Verificación adicional: validación temporal (no se usa para elegir
+celda 33 [code] d_ord = df.sort_values("orden").reset_index(drop=True)
+celda 34 [mark] ### Incertidumbre de las métricas de prueba (bootstrap, 1000 remuestre
+celda 35 [code] rng = np.random.default_rng(SEED)
+celda 36 [mark] ### Sensibilidad: ¿y si `campaign` no estuviera disponible?
+celda 37 [code] from sklearn.compose import ColumnTransformer
+celda 38 [mark] ## 6. Evaluación del problema
+celda 39 [code] fila = comparacion.loc["Alternativo: bosque aleatorio"]
+celda 40 [code] pi = permutation_importance(alt, X_test, y_test, scoring="average_prec
+celda 41 [mark] ## 7. Hallazgo para la decisión: curva de ganancia por decil
+celda 42 [code] orden_p = np.argsort(-p_alt)
+celda 43 [mark] ## 9. Artefactos para el dashboard
+celda 44 [code] joblib.dump(alt, ROOT / "models" / "modelo_final.joblib")

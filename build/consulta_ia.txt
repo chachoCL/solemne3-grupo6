@@ -1,0 +1,17 @@
+Actúa como revisor crítico de un proyecto universitario de ciencia de datos (metodología CRISP-DM). Evalúa el proyecto en exactamente 3 párrafos: (1) coherencia entre pregunta, datos, método, validación y decisión; (2) utilidad real para el usuario definido; (3) errores, riesgos o debilidades metodológicas concretas (por ejemplo fuga de información, validación, métricas o conclusiones no sustentadas). Sé específico y crítico; no felicites.
+
+RESUMEN DEL PROYECTO
+- Datos: UCI Bank Marketing, bank-additional-full.csv (41.188 llamadas de un banco portugués, may-2008 a nov-2010, 20 variables + y). Faltantes codificados como "unknown". Muestra de trabajo: 80 % estratificada por y con semilla 6 (32.950 registros; 11,27 % "sí").
+- Usuario y decisión: jefe de campaña de telemarketing; decidir a qué clientes llamar primero en la próxima campaña.
+- Pregunta: ¿se puede predecir antes de llamar si un cliente contratará el depósito a plazo?
+- Criterio de éxito fijado antes: en prueba, recall de la clase "sí" >= 0,60 y precisión de la clase "sí" >= 0,30.
+- Preparación: se eliminan 10 duplicados exactos y la variable duration (solo se conoce después de la llamada). "unknown" se trata como categoría. One-hot + escalado estándar dentro de un Pipeline. Atípicos se mantienen. PCA: 13 componentes explican 80,7 % de la varianza (62 columnas), no se usa en el modelo para mantener interpretabilidad.
+- Variables nuevas creadas con IA: contactado_antes (pdays != 999), contactos_totales (campaign + previous), sin_creditos, grupo_edad. En CV 5 particiones: PR-AUC 0,4628 sin ellas vs 0,4634 con ellas (sin diferencia relevante). Se mantienen en el modelo.
+- Partición: 70/30 estratificada aleatoria (semilla 6). Entrenamiento 23.058, prueba 9.882. Hiperparámetros por GridSearchCV 5 particiones solo en entrenamiento (métrica PR-AUC). Umbral de decisión elegido con predicciones fuera de pliegue del entrenamiento: máximo F1 con recall >= 0,60.
+- Línea base: árbol de decisión de profundidad 3 balanceado (umbral 0,363). Alternativo: bosque aleatorio (300 árboles, max_depth 10, min_samples_leaf 5, max_features sqrt, class_weight balanced_subsample; umbral 0,522).
+- Resultados en prueba: árbol: recall 0,611, precisión 0,379, F1 0,468, ROC-AUC 0,782, PR-AUC 0,372. Bosque: recall 0,619, precisión 0,423, F1 0,502, ROC-AUC 0,817, PR-AUC 0,478; llama al 16,5 % de los clientes. Se elige el bosque; cumple el criterio.
+- Curva de ganancia (prueba): el 10 % mejor puntuado tiene 51,2 % de "sí" (lift 4,55) y el 20 % mejor capta 65,8 % de los contratantes.
+- Importancia por permutación (prueba): pdays, euribor3m, nr.employed, emp.var.rate, contact, month.
+- Revisión de fuga: duration eliminada; preprocesamiento dentro del pipeline; 551 filas de prueba (5,6 %) tienen perfil idéntico a alguna de entrenamiento (sin duplicados exactos).
+- Validación temporal adicional (70 % más antiguo para entrenar, 30 % más reciente para probar): ROC-AUC 0,535, PR-AUC 0,269; la tasa de "sí" pasa de 5,5 % a 24,6 %.
+- Dashboard Streamlit: métricas, control de umbral, matriz de confusión, curva de ganancia, exploración por segmentos con filtros, formulario y CSV para clientes nuevos con validación de entradas.
