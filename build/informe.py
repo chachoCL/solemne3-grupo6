@@ -5,8 +5,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "build"))
 from render_report import to_docx, to_pdf
 
-URL_APP = "[pegar aquí la URL de Streamlit Community Cloud]"
-URL_REPO = "[pegar aquí la URL del repositorio GitHub]"
+URL_APP = "https://solemne3-grupo6git-nfxi4hphaekuqlrczwj6db.streamlit.app/"
+URL_REPO = "https://github.com/chachoCL/solemne3-grupo6"
 C = "Cuaderno 1"
 FIG = ROOT / "figs"
 
@@ -20,6 +20,8 @@ cover = [
     ("Conjunto de datos: Bank Marketing (bank-additional-full.csv), UCI Machine Learning Repository", 11, False),
     (f"Aplicación web: {URL_APP}", 11, False),
     (f"Repositorio (código, cuaderno y README): {URL_REPO}", 11, False),
+    ("Nota: «Cuaderno 1, celda N» indica la N-ésima celda del cuaderno contando desde arriba las celdas de texto y de código "
+     "(no el número de ejecución In [ ]).", 9, False),
 ]
 
 B = []
@@ -203,8 +205,8 @@ tbl([["Req.", "Pregunta (tarea de la guía)", "Respuesta aplicada al caso"],
       "Grilla de 12 combinaciones (profundidad, hojas, max_features) por PR-AUC; se compara con la base en recall, precisión, F1 y PR-AUC."]])
 
 h1("Anexo B. Consulta y respuesta de la IA (8.1–8.2)")
-consulta = (ROOT / "build" / "consulta_ia.txt").read_text().strip()
-resp = (ROOT / "build" / "respuesta_ia.txt").read_text().split("\n\n", 1)[1].strip()
+consulta = (ROOT / "build" / "consulta_ia.txt").read_text(encoding="utf-8").strip()
+resp = (ROOT / "build" / "respuesta_ia.txt").read_text(encoding="utf-8").split("\n\n", 1)[1].strip()
 p("**Herramienta:** GPT-6.1 (modelo «gpt-6.1-sol», API de chat compatible con OpenAI). **Fecha:** 30 de noviembre de 2026. **Consulta completa:**")
 for par in consulta.split("\n"):
     if par.strip():

@@ -1,7 +1,7 @@
 """Renderiza el informe (lista de bloques) a DOCX (python-docx) y a HTML->PDF (Chrome headless).
 Bloques: ("h1", txt) ("h2", txt) ("p", txt con **negrita**) ("table", [cabecera, filas...], anchos_opcional) ("img", ruta, ancho_cm, pie) ("pb",)
 """
-import html, re, subprocess
+import html, re, shutil, subprocess
 from pathlib import Path
 from docx import Document
 from docx.enum.section import WD_ORIENT
@@ -18,11 +18,13 @@ TABLE = 9
 def _runs(par, text, size=BODY, bold_all=False):
     text = text.replace("`", "")
     for i, chunk in enumerate(re.split(r"\*\*", text)):
-        if not chunk:
-            continue
-        r = par.add_run(chunk)
-        r.bold = bold_all or (i % 2 == 1)
-        r.font.size = Pt(size); r.font.name = FONT
+        for j, sub in enumerate(re.split(r"\*", chunk)):
+            if not sub:
+                continue
+            r = par.add_run(sub)
+            r.bold = bold_all or (i % 2 == 1)
+            r.italic = (j % 2 == 1)
+            r.font.size = Pt(size); r.font.name = FONT
 
 
 def _shade(cell, hex_):
@@ -82,7 +84,19 @@ def to_docx(blocks, cover, path):
 def _inline(t):
     t = t.replace("`", "")
     t = html.escape(t)
-    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    return re.sub(r"\*(.+?)\*", r"<i>\1</i>", t)
+
+
+def _chrome():
+    for c in ("google-chrome", "chromium", "chrome", "msedge"):
+        if shutil.which(c):
+            return shutil.which(c)
+    for c in (r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+              r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"):
+        if Path(c).exists():
+            return c
+    raise FileNotFoundError("No se encontró Chrome/Edge para generar el PDF")
 
 
 def to_pdf(blocks, cover, path, workdir):
@@ -97,7 +111,7 @@ def to_pdf(blocks, cover, path, workdir):
     .cover {{ text-align: center; padding-top: 6cm; page-break-after: always; }}
     .fig {{ text-align: center; break-inside: avoid; margin: 2pt 0 4pt; }} .fig div {{ font-size: 9pt; }}
     .pb {{ page-break-after: always; }}"""
-    out = [f"<html><head><meta charset='utf-8'><style>{css}</style></head><body><div class='cover'>"]
+    out = [f"<html><head><meta charset='utf-8'><title>Informe Solemne III · Grupo 6</title><style>{css}</style></head><body><div class='cover'>"]
     for line, size, bold in cover:
         out.append(f"<p style='text-align:center;font-size:{size}pt;{'font-weight:bold;' if bold else ''}margin:0 0 8pt'>{_inline(line)}</p>")
     out.append("</div>")
@@ -115,11 +129,11 @@ def to_pdf(blocks, cover, path, workdir):
             out.append("</table>")
         elif k == "img":
             cap = f"<div>{_inline(b[3])}</div>" if len(b) > 3 and b[3] else ""
-            out.append(f"<div class='fig'><img src='file://{Path(b[1]).resolve()}' style='width:{b[2]}cm'>{cap}</div>")
+            out.append(f"<div class='fig'><img src='{Path(b[1]).resolve().as_uri()}' style='width:{b[2]}cm'>{cap}</div>")
         elif k == "pb":
             out.append("<div class='pb'></div>")
     out.append("</body></html>")
-    hp = Path(workdir) / "informe.html"; hp.write_text("\n".join(out))
-    subprocess.run(["google-chrome", "--headless=new", "--no-sandbox", f"--user-data-dir={workdir}/chrome-tmp",
-                    "--no-pdf-header-footer", f"--print-to-pdf={path}", f"file://{hp}"], check=True,
+    hp = Path(workdir) / "informe.html"; hp.write_text("\n".join(out), encoding="utf-8")
+    subprocess.run([_chrome(), "--headless=new", "--no-sandbox", f"--user-data-dir={workdir}/chrome-tmp",
+                    "--no-pdf-header-footer", f"--print-to-pdf={path}", hp.resolve().as_uri()], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

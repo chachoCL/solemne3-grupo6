@@ -6,6 +6,8 @@ un árbol de profundidad 3 como línea base. Semilla aleatoria = 6 (número de g
 
 Integrantes: José Luna, David Ortega, Eydan Seguel, Erick Acuña.
 
+**Dashboard publicado:** https://solemne3-grupo6git-nfxi4hphaekuqlrczwj6db.streamlit.app/
+
 ## Estructura
 
 ```
@@ -29,8 +31,8 @@ entrega/                       informe (PDF/DOCX) y guion del video
 Requiere Python 3.10–3.12.
 
 ```bash
-git clone <URL-del-repositorio>
-cd solemne3-bank-marketing
+git clone https://github.com/chachoCL/solemne3-grupo6.git
+cd solemne3-grupo6
 python -m venv .venv
 source .venv/bin/activate          # en Windows: .venv\Scripts\activate
 pip install -r requirements.txt

@@ -1,6 +1,7 @@
+*.zip
+.claude/
 .venv/
 __pycache__/
-build/chrome-tmp/
 build/*.png
+build/chrome-tmp/
 build/informe.html
-*.zip

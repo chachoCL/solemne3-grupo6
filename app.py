@@ -22,7 +22,7 @@ st.set_page_config(page_title="Bank Marketing · Grupo 6", page_icon="📞", lay
 # ---------------------------------------------------------------- carga
 @st.cache_data
 def load_info():
-    return json.loads((ROOT / "models" / "metricas.json").read_text())
+    return json.loads((ROOT / "models" / "metricas.json").read_text(encoding="utf-8"))
 
 
 @st.cache_data
