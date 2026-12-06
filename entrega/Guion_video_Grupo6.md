@@ -1,21 +1,22 @@
 # Guion del video – Solemne III · Grupo 6 · Bank Marketing
 
-**Duración objetivo: 9:20** (límite 10:00; lo que pase del minuto 10 no se evalúa).
+**Duración objetivo: 9:40** (límite 10:00; lo que pase del minuto 10 no se evalúa).
 Cada integrante habla **más de 1 minuto** de contenido del proyecto. Graben con el dashboard ya abierto y
 el cliente de ejemplo listo (abajo). Lean natural, no palabra por palabra.
 
 | # | Bloque | Quién | Tiempo | Pantalla |
 |---|--------|-------|--------|----------|
-| 1 | Pregunta, contexto y datos | José Luna | 0:00 – 2:10 | Pestaña 1 del dashboard + Figura 1 del informe |
-| 2 | Preparación, modelos y validación | David Ortega | 2:10 – 4:20 | Cuaderno (celdas 15, 21, 25) |
-| 3 | Resultados, límites y revisión con IA | Eydan Seguel | 4:20 – 6:40 | Pestaña 2 del dashboard + tabla 8.3 del informe |
-| 4 | Demo del dashboard y decisión | Erick Acuña | 6:40 – 9:20 | Dashboard en vivo (pestañas 2, 3 y 4) |
+| 1 | Pregunta, contexto y datos | José Luna | 0:00 – 2:00 | Pestaña 1 del dashboard + Figura 1 del informe |
+| 2 | Preparación, modelos y validación | David Ortega | 2:00 – 4:00 | Cuaderno (celdas 15, 21, 25) |
+| 3 | Resultados del modelo | Eydan Seguel | 4:00 – 5:15 | Pestaña 2 del dashboard |
+| 4 | Revisión con IA, límites y decisión | Vicente Leyton | 5:15 – 6:50 | Tabla 8.3 del informe + advertencia temporal (pestaña 2) |
+| 5 | Demo del dashboard | Erick Acuña | 6:50 – 9:40 | Dashboard en vivo (pestañas 1 a 4) |
 
 ---
 
-## 1. José Luna (0:00 – 2:10) · Pregunta y datos
+## 1. José Luna (0:00 – 2:00) · Pregunta y datos
 
-> Hola, somos el grupo 6: José Luna, David Ortega, Eydan Seguel y Erick Acuña. Trabajamos con el conjunto
+> Hola, somos el grupo 6: José Luna, David Ortega, Eydan Seguel, Erick Acuña y Vicente Leyton. Trabajamos con el conjunto
 > **Bank Marketing** del repositorio UCI, de Moro, Cortez y Rita. Son 41 mil llamadas reales de un banco
 > portugués entre 2008 y 2010, ofreciendo un depósito a plazo. No son datos sintéticos.
 >
@@ -36,7 +37,7 @@ el cliente de ejemplo listo (abajo). Lean natural, no palabra por palabra.
 > Trabajamos con una muestra del 80 % estratificada por la variable objetivo, con semilla 6, nuestro número
 > de grupo: 32.950 registros, con exactamente la misma proporción de "sí", 11,27 %. Le paso a David.
 
-## 2. David Ortega (2:10 – 4:20) · Preparación y modelado
+## 2. David Ortega (2:00 – 4:00) · Preparación y modelado
 
 > Gracias. Lo más importante de la preparación fue **eliminar la variable duración de la llamada**. Es la
 > que más predice, pero solo se conoce después de llamar, así que usarla sería fuga de información y el
@@ -55,7 +56,7 @@ el cliente de ejemplo listo (abajo). Lean natural, no palabra por palabra.
 > solo en entrenamiento. El umbral de decisión también lo elegimos con predicciones fuera de pliegue del
 > entrenamiento. El conjunto de prueba lo tocamos **una sola vez**, al final. Le paso a Eydan.
 
-## 3. Eydan Seguel (4:20 – 6:40) · Resultados, límites y revisión con IA
+## 3. Eydan Seguel (4:00 – 5:15) · Resultados del modelo
 
 > En la prueba, el bosque aleatorio obtuvo **recall 0,62 y precisión 0,42**, así que **cumple el criterio**.
 > El árbol tenía recall parecido pero precisión 0,38. El bosque llama a menos clientes, 16,5 % contra 18 %,
@@ -64,9 +65,13 @@ el cliente de ejemplo listo (abajo). Lean natural, no palabra por palabra.
 >
 > ¿Qué explica el modelo? Las variables más importantes son si el cliente fue contactado hace poco, el
 > Euribor, el número de empleados del país y el tipo de contacto. O sea, aprende mucho **cuándo** se vende,
-> no solo **a quién**.
->
-> Después le pedimos a una IA, GPT-6.1, que criticara el proyecto. Su observación más grave fue que la
+> no solo **a quién**. Y en la práctica: si ordenamos la lista por la probabilidad del modelo, el 20 % de
+> clientes mejor puntuado concentra el **66 %** de los contratantes, unas 3,3 veces más que llamar al azar.
+> Le paso a Vicente.
+
+## 4. Vicente Leyton (5:15 – 6:50) · Revisión con IA, límites y decisión
+
+> Para revisar el trabajo le pedimos a una IA, GPT-6.1, que criticara el proyecto. Su observación más grave fue que la
 > partición aleatoria mezcla años, y nuestro uso real es una campaña futura. La **aceptamos**: agregamos una
 > validación temporal, entrenando con meses anteriores y probando con los siguientes. Ahí el desempeño
 > **cae bastante**: el ROC-AUC baja a entre 0,41 y 0,73, y la tasa de contratación cambia de 5 % a 31 %
@@ -74,9 +79,14 @@ el cliente de ejemplo listo (abajo). Lean natural, no palabra por palabra.
 > intervalos de confianza y rechazamos, con evidencia, otras dos observaciones.
 >
 > Las limitaciones principales: datos de una crisis de 2008 a 2010, más de la mitad de las llamadas
-> priorizadas igual no venden, y el modelo muestra asociaciones, no causas. Le paso a Erick para la demo.
+> priorizadas igual no venden, y el modelo muestra asociaciones, no causas.
+>
+> ¿Qué decisión informa? Le sirve al jefe de campaña para **ordenar la lista de llamadas**, no para dejar
+> clientes fuera. Pero antes de usarlo el banco debería reentrenarlo con datos recientes y hacer un
+> **piloto A/B**: mitad de la cartera con la lista ordenada y mitad con el orden habitual. Le paso a Erick
+> para la demo.
 
-## 4. Erick Acuña (6:40 – 9:20) · Demo del dashboard y decisión
+## 5. Erick Acuña (6:50 – 9:40) · Demo del dashboard
 
 **Pestaña 1 (15 s)** – mostrar el hallazgo.
 > Este es nuestro dashboard en Streamlit. Aquí está el contexto, la fuente y el hallazgo principal: si
@@ -104,10 +114,8 @@ el cliente de ejemplo listo (abajo). Lean natural, no palabra por palabra.
 > campo falta y cuál debe ser numérico. También se puede subir un CSV; las filas con errores se informan y
 > las válidas se evalúan. *(Opcional si sobra tiempo: subir `demo/clientes_demo.csv`.)*
 
-**Cierre (15 s)**
-> En resumen: el modelo sirve para **ordenar la lista de llamadas**, pero antes de usarlo el banco debería
-> reentrenarlo con datos recientes y hacer un **piloto A/B**: mitad de la cartera con la lista ordenada y
-> mitad con el orden habitual. Gracias.
+**Cierre (10 s)**
+> En resumen: un modelo que ordena la lista de llamadas, con sus límites a la vista y listo para un piloto. Gracias.
 
 ---
 
@@ -130,6 +138,6 @@ Resultado esperado: probabilidad ≈ 91,6 %, clase SÍ. Con los valores por defe
 
 ## Checklist antes de grabar
 - [ ] URL pública abierta y cargada (la primera carga en Streamlit Cloud puede tardar ~1 min si estaba dormida).
-- [ ] Cronómetro: si a las 4:30 no ha empezado Eydan, acortar la parte de PCA y variables nuevas.
+- [ ] Cronómetro: si a las 4:10 no ha empezado Eydan, acortar la parte de PCA y variables nuevas; Erick debe partir antes de 7:00.
 - [ ] La demo **tiene que** mostrar: un control cambiando gráficos, la interpretación de un gráfico y el ingreso de un registro nuevo.
 - [ ] Subir el video con enlace accesible sin pedir permisos (YouTube oculto o Drive "cualquiera con el enlace").

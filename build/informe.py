@@ -16,7 +16,7 @@ cover = [
     ("Solemne III: Desarrollo de proyecto de dashboard interactivo", 16, True),
     ("¿A quién llamar primero? Predicción de contratación de depósitos a plazo", 13, False),
     ("Grupo 6", 12, True),
-    ("Integrantes: José Luna, David Ortega, Eydan Seguel, Erick Acuña", 11, False),
+    ("Integrantes: José Luna, David Ortega, Eydan Seguel, Erick Acuña, Vicente Leyton", 11, False),
     ("Conjunto de datos: Bank Marketing (bank-additional-full.csv), UCI Machine Learning Repository", 11, False),
     (f"Aplicación web: {URL_APP}", 11, False),
     (f"Repositorio (código, cuaderno y README): {URL_REPO}", 11, False),
@@ -183,7 +183,7 @@ tbl([["Req.", "Pregunta (tarea de la guía)", "Respuesta aplicada al caso"],
      ["1.1", "¿Cuál es el objetivo de negocio y cómo se mide su éxito? (Determine Business Objectives)",
       "Aumentar las contrataciones por llamada en campañas de depósitos. Éxito de negocio: más ventas con igual o menos llamadas; se medirá en un piloto."],
      ["1.1", "¿Qué recursos, restricciones y riesgos existen? (Assess Situation)",
-      "Datos públicos UCI, Python y 4 integrantes. Restricción: solo datos 2008–2010 y sin `duration`. Riesgo: cambio del contexto económico."],
+      "Datos públicos UCI, Python y 5 integrantes. Restricción: solo datos 2008–2010 y sin `duration`. Riesgo: cambio del contexto económico."],
      ["1.1", "¿Cuál es el objetivo de minería de datos y su criterio? (Determine Data Mining Goals)",
       "Clasificar si el cliente contratará, antes de llamar. Criterio: recall «sí» ≥ 0,60 y precisión «sí» ≥ 0,30 en prueba."],
      ["2.1", "¿Qué datos se recolectaron y son suficientes? (Collect Initial Data)",
@@ -220,8 +220,9 @@ h1("Anexo C. Declaración de contribuciones y uso de IA")
 tbl([["Integrante", "Tareas realizadas"],
      ["José Luna", "Comprensión del problema y criterio de éxito (1), ficha y calidad de datos y muestra (2), coordinación del informe y exposición de apertura."],
      ["David Ortega", "Preparación de datos (3): transformaciones, PCA, variables nuevas con IA; partición y revisión de fuga (4.6)."],
-     ["Eydan Seguel", "Modelado y evaluación técnica (4–6): línea base, bosque aleatorio, grilla, umbral, validación temporal y bootstrap; revisión con IA (8)."],
-     ["Erick Acuña", "Propuesta de aplicación (7) y despliegue (9): dashboard Streamlit/Plotly, validación de entradas, README y demostración."]])
+     ["Eydan Seguel", "Modelado y evaluación técnica (4–6): línea base, bosque aleatorio, grilla, umbral, validación temporal y bootstrap."],
+     ["Erick Acuña", "Propuesta de aplicación (7) y despliegue (9): dashboard Streamlit/Plotly, validación de entradas, README y demostración."],
+     ["Vicente Leyton", "Evaluación del problema (6), revisión crítica con IA (8) y limitaciones; guion del video y revisión final del informe."]])
 p("**Uso de IA:** se usó IA para programar (asistente Claude vía Hermes Agent), para proponer las variables nuevas (3.4) y para la revisión crítica (8, GPT-6.1). "
   "Todas las salidas se verificaron ejecutando el cuaderno con semilla 6.")
 

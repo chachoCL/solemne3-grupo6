@@ -290,5 +290,5 @@ with tab_new:
                         st.dataframe(res.sort_values("probabilidad de contratar", ascending=False), width="stretch")
 
 st.divider()
-st.caption("Grupo 6 · José Luna, David Ortega, Eydan Seguel, Erick Acuña · Datos: UCI Bank Marketing (Moro et al., 2014) · "
+st.caption("Grupo 6 · José Luna, David Ortega, Eydan Seguel, Erick Acuña, Vicente Leyton · Datos: UCI Bank Marketing (Moro et al., 2014) · "
            "Herramientas: Python, scikit-learn, Streamlit, Plotly.")

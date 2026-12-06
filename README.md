@@ -4,7 +4,7 @@ Dashboard interactivo (Streamlit + Plotly) que ayuda al **jefe de campaña de te
 a qué clientes llamar primero para ofrecer un depósito a plazo. Modelo: bosque aleatorio, comparado con
 un árbol de profundidad 3 como línea base. Semilla aleatoria = 6 (número de grupo).
 
-Integrantes: José Luna, David Ortega, Eydan Seguel, Erick Acuña.
+Integrantes: José Luna, David Ortega, Eydan Seguel, Erick Acuña, Vicente Leyton.
 
 **Dashboard publicado:** https://solemne3-grupo6git-nfxi4hphaekuqlrczwj6db.streamlit.app/
 
