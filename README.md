@@ -8,6 +8,9 @@ Integrantes: José Luna, David Ortega, Eydan Seguel, Erick Acuña, Vicente Leyto
 
 **Dashboard publicado:** https://solemne3-grupo6git-nfxi4hphaekuqlrczwj6db.streamlit.app/
 
+**Video de la presentación:** https://youtu.be/Itls4LZD1vo  
+**Parte de Erick (audio arreglado):** https://youtu.be/2r0Yf1PA6VM
+
 ## Estructura
 
 ```
